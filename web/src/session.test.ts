@@ -116,3 +116,15 @@ test("out-of-range indices clamp instead of corrupting", () => {
   expect(restored!.active).toBe(restored!.tabs[0].id);
   expect(restored!.activePanes[restored!.tabs[0].id]).toBe(ids[0]);
 });
+
+test("makeTab seeds the initial pane directory", () => {
+  const tab = makeTab("/some/path");
+  const ids = paneIDs(tab.tree);
+  expect(ids.length).toBe(1);
+  expect(tab.dirs[ids[0]]).toBe("/some/path");
+
+  const def = makeTab();
+  const defIDs = paneIDs(def.tree);
+  expect(defIDs.length).toBe(1);
+  expect(def.dirs[defIDs[0]]).toBe("");
+});

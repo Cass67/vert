@@ -72,6 +72,7 @@ export const bridge = {
   resize: (id: string, rows: number, cols: number) =>
     Call.ByName(`${TERM}.Resize`, id, rows, cols) as Promise<void>,
   close: (id: string) => Call.ByName(`${TERM}.Close`, id) as Promise<void>,
+  cwd: (id: string) => Call.ByName(`${TERM}.CWD`, id) as Promise<string>,
 
   newWindow: () => Call.ByName(`${WINDOWS}.NewWindow`) as Promise<void>,
 

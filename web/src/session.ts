@@ -34,7 +34,7 @@ export function newTabID(): string {
   return `${idPrefix}t${++tabCounter}`;
 }
 
-export function makeTab(): Tab {
+export function makeTab(cwd = ""): Tab {
   const id = newTabID();
   const pane = newPaneID(id);
   return {
@@ -42,7 +42,7 @@ export function makeTab(): Tab {
     name: "shell",
     renamed: false,
     color: "",
-    dirs: { [pane]: "" },
+    dirs: { [pane]: cwd },
     tree: { id: pane },
     zoom: null,
   };

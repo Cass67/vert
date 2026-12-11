@@ -252,10 +252,14 @@ export function App() {
   }, [config]);
 
   const addTab = useCallback(() => {
-    const tab = makeTab();
-    setTabs((ts) => [...ts, tab]);
-    setActive(tab.id);
-  }, []);
+    void (async () => {
+      const pane = focusedPaneID();
+      const cwd = pane ? await bridge.cwd(pane).catch(() => "") : "";
+      const tab = makeTab(cwd);
+      setTabs((ts) => [...ts, tab]);
+      setActive(tab.id);
+    })();
+  }, [focusedPaneID]);
 
   const closeTab = useCallback((id: string) => {
     const ts = tabsRef.current;
@@ -318,19 +322,22 @@ export function App() {
 
   const splitAt = useCallback(
     (tabID: string, paneID: string, dir: SplitDirection) => {
-      const id = newPaneID(tabID);
-      setTabs((ts) =>
-        ts.map((t) => {
-          if (t.id !== tabID || !paneIDs(t.tree).includes(paneID)) return t;
-          return {
-            ...t,
-            tree: splitPane(t.tree, paneID, dir, id),
-            dirs: { ...t.dirs, [id]: "" },
-            zoom: null,
-          };
-        }),
-      );
-      focusPane(tabID, id);
+      void (async () => {
+        const cwd = await bridge.cwd(paneID).catch(() => "");
+        const id = newPaneID(tabID);
+        setTabs((ts) =>
+          ts.map((t) => {
+            if (t.id !== tabID || !paneIDs(t.tree).includes(paneID)) return t;
+            return {
+              ...t,
+              tree: splitPane(t.tree, paneID, dir, id),
+              dirs: { ...t.dirs, [id]: cwd },
+              zoom: null,
+            };
+          }),
+        );
+        focusPane(tabID, id);
+      })();
     },
     [focusPane],
   );
