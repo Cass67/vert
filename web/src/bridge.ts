@@ -75,6 +75,8 @@ export const bridge = {
   cwd: (id: string) => Call.ByName(`${TERM}.CWD`, id) as Promise<string>,
 
   newWindow: () => Call.ByName(`${WINDOWS}.NewWindow`) as Promise<void>,
+  openURL: (url: string) =>
+    Call.ByName(`${WINDOWS}.OpenURL`, url) as Promise<void>,
 
   config: () => Call.ByName(`${CONFIG}.Get`) as Promise<Config>,
   saveConfig: (cfg: Config) =>

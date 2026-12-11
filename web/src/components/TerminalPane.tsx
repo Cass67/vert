@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Clipboard } from "/wails/runtime.js";
 import { FitAddon } from "xterm-addon-fit";
+import { WebLinksAddon } from "xterm-addon-web-links";
 import { WebglAddon } from "xterm-addon-webgl";
 import { Terminal } from "xterm";
 import { bridge, type Config } from "../bridge";
@@ -129,6 +130,15 @@ export function TerminalPane({
     termRef.current = term;
     const fit = new FitAddon();
     term.loadAddon(fit);
+    term.loadAddon(
+      new WebLinksAddon((event, uri) => {
+        if (!(IS_MAC ? event.metaKey : event.ctrlKey)) return;
+        event.preventDefault();
+        void bridge
+          .openURL(uri)
+          .catch((error: unknown) => onNotifyRef.current(String(error)));
+      }),
+    );
     term.open(element);
 
     if (gpuRef.current) enableWebgl(term);

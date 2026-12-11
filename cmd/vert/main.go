@@ -5,6 +5,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -84,6 +85,11 @@ func run() error {
 		if newWindow != nil {
 			newWindow(false)
 		}
+	}, func(u string) error {
+		if app == nil {
+			return errors.New("app not ready")
+		}
+		return app.Browser.OpenURL(u)
 	})
 
 	app = application.New(application.Options{
