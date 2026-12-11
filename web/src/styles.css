@@ -1,0 +1,618 @@
+/* vert — chrome around the terminals. Colors arrive as CSS variables from
+   the active theme (see theme.ts / App.tsx); these are the dark fallbacks. */
+:root {
+  --bg: #16181d;
+  --panel: #1d2026;
+  --border: #2a2e37;
+  --text: #d6d9e0;
+  --muted: #8b90a0;
+  --accent: #7aa2f7;
+  --err: #f7768e;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+}
+
+.app {
+  display: flex;
+  height: 100%;
+}
+.app.right {
+  flex-direction: row-reverse;
+}
+/* Wails marks the hovered data-file-drop-target while an OS file drag is
+   over the window. */
+.app.file-drop-target-active {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+.boot {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--muted);
+}
+.content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+/* Hidden tabs stay mounted: their shells keep running and their scrollback
+   survives the switch. */
+.tab-page {
+  display: none;
+  flex: 1;
+  min-width: 0;
+}
+.tab-page.shown {
+  display: flex;
+}
+
+/* ---- tab sidebar ---- */
+.tab-sidebar {
+  width: 220px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+.app.right .tab-sidebar {
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+}
+.app-name {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.sidebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.icon-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  cursor: pointer;
+  border-radius: 5px;
+  padding: 2px 8px;
+}
+.icon-btn:hover {
+  color: var(--text);
+  background: var(--border);
+}
+.tab-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  flex: 1;
+}
+.tab-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--muted);
+  /* Pointer-event dragging: never let WebKit start a native drag or a
+     text selection from a tab press. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+.tab-item:hover {
+  background: var(--border);
+}
+.tab-item.active {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.tab-color {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.tab-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-rename {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  font: inherit;
+  padding: 1px 4px;
+}
+.tab-close {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px;
+}
+.tab-item:hover .tab-close,
+.tab-item.active .tab-close {
+  opacity: 1;
+}
+.tab-close:hover {
+  color: var(--err);
+}
+.tab-palette {
+  position: absolute;
+  left: 24px;
+  top: 100%;
+  z-index: 10;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.palette-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  cursor: pointer;
+  padding: 0;
+}
+.palette-swatch.chosen {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.sidebar-foot {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---- terminal splits (lifted from forge) ---- */
+.terminal-workspace {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.terminal-tree {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+}
+.terminal-tree > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.terminal-split {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.terminal-split.row {
+  flex-direction: row;
+}
+.terminal-split.col {
+  flex-direction: column;
+}
+.terminal-branch {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.terminal-branch > *,
+.terminal-pane-slot,
+.terminal-pane-mount {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.terminal-divider {
+  position: relative;
+  flex: none;
+  background: var(--border);
+}
+.terminal-divider.row {
+  width: 3px;
+  cursor: col-resize;
+}
+.terminal-divider.col {
+  height: 3px;
+  cursor: row-resize;
+}
+/* Invisible fat hit area: 3px is too thin to grab comfortably. */
+.terminal-divider::before {
+  content: "";
+  position: absolute;
+  z-index: 5;
+}
+.terminal-divider.row::before {
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  right: -5px;
+}
+.terminal-divider.col::before {
+  left: 0;
+  right: 0;
+  top: -5px;
+  bottom: -5px;
+}
+.terminal-divider:hover {
+  background: var(--accent);
+}
+/* A pane only shows which one is focused when there is a choice to make. */
+.terminal-pane {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.terminal-pane.active {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.terminal-pane > .terminal-host {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.terminal-host {
+  width: 100%;
+  height: 100%;
+  padding: 0.5rem 0.65rem;
+}
+
+/* ---- settings window (its own native window, ?settings=1) ---- */
+.settings-app {
+  display: flex;
+  height: 100%;
+}
+.settings-nav {
+  width: 170px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 8px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+.settings-nav-item {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  font: inherit;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.settings-nav-item:hover {
+  background: var(--border);
+  color: var(--text);
+}
+.settings-nav-item.active {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.settings-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px;
+  overflow-y: auto;
+}
+.pref-group h3 {
+  margin: 0 0 14px;
+  font-size: 15px;
+}
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.pref-label {
+  color: var(--text);
+}
+.pref-control {
+  display: flex;
+  align-items: center;
+}
+.pref-control input,
+.pref-control select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 5px;
+  padding: 5px 8px;
+  font: inherit;
+  width: 240px;
+}
+.pref-control input[type="number"] {
+  width: 110px;
+}
+.pref-control input:focus,
+.pref-control select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.pref-control .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.pref-note {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 12px 0 0;
+}
+.pref-button {
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 5px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.pref-button:hover {
+  color: var(--err);
+  border-color: var(--err);
+}
+.shortcuts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+.shortcuts dt {
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+}
+.shortcuts dd {
+  margin: 0;
+  color: var(--muted);
+}
+.settings-foot {
+  margin-top: auto;
+  padding-top: 16px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.settings-error {
+  color: var(--err);
+}
+
+/* ---- tab context menu ---- */
+.tab-menu {
+  position: fixed;
+  z-index: 100;
+  min-width: 190px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  padding: 4px;
+}
+.menu-item {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  padding: 6px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.menu-item:hover {
+  background: var(--accent);
+  color: var(--bg);
+}
+/* App menu rows carry the shortcut on the right, like a native menu. */
+.menu-item.has-key {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+}
+.menu-key {
+  color: inherit;
+  opacity: 0.6;
+  font-size: 11px;
+}
+.app-menu {
+  min-width: 220px;
+}
+.menu-item.danger:hover {
+  background: var(--err);
+}
+.menu-item:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.menu-item:disabled:hover {
+  background: transparent;
+  color: var(--muted);
+}
+.menu-colors {
+  padding: 6px 10px;
+}
+.menu-label {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+.menu-swatches {
+  display: flex;
+  gap: 5px;
+}
+.menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 6px;
+}
+
+/* ---- pane chrome: drag grip + close ---- */
+.pane-controls {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  z-index: 6;
+}
+.terminal-pane:hover .pane-controls {
+  opacity: 1;
+}
+.pane-grip {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  font-size: 0.85rem;
+  line-height: 1;
+  padding: 2px 3px;
+  touch-action: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pane-grip:hover {
+  color: var(--accent);
+}
+.pane-grip:active {
+  cursor: grabbing;
+}
+.terminal-pane-close {
+  position: static;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.8rem;
+  line-height: 1;
+  padding: 2px;
+}
+.terminal-pane-close:hover {
+  color: var(--err);
+}
+
+/* ---- pane drag & drop ---- */
+.app.dragging {
+  user-select: none;
+  cursor: grabbing;
+}
+.drag-ghost {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drop-zone {
+  position: fixed;
+  z-index: 150;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  outline: 1px dashed var(--accent);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+.tab-item.drop-hint {
+  outline: 1px dashed var(--accent);
+  outline-offset: -2px;
+}
+.tab-sidebar.drop-hint {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+
+/* ---- notices ---- */
+.notice {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--panel);
+  border: 1px solid var(--err);
+  color: var(--text);
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  z-index: 60;
+  max-width: 80vw;
+}

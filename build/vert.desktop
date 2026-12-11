@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=vert
+Comment=Terminal with side tabs
+Exec=vert
+Icon=vert
+Terminal=false
+Categories=System;TerminalEmulator;
+# Wails' GtkApplication id is org.wails.<app name>; that is the Wayland app id
+# GNOME matches windows against, and the X11 WM_CLASS set via ProgramName.
+StartupWMClass=org.wails.vert
