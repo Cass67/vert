@@ -387,6 +387,67 @@ body {
   cursor: pointer;
 }
 
+.pane-search {
+  position: absolute;
+  top: 8px;
+  right: 56px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.pane-search-input {
+  width: 170px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 6px;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.pane-search-input:focus {
+  border-color: var(--accent);
+}
+
+.pane-search-count {
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 34px;
+  text-align: center;
+  user-select: none;
+}
+
+.pane-search-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 12px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.pane-search-btn:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.pane-search-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--bg);
+}
+
 /* ---- settings window (its own native window, ?settings=1) ---- */
 .settings-app {
   display: flex;

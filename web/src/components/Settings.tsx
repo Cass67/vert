@@ -300,6 +300,14 @@ export function SettingsApp() {
               <dd>Copy / paste</dd>
               <dt>{IS_MAC ? "⌘⌥V" : "Ctrl+Alt+V"}</dt>
               <dd>Paste slowly (serial links)</dd>
+              <dt>{IS_MAC ? "⌘F" : "Ctrl+Shift+F"}</dt>
+              <dd>Find in pane</dd>
+              <dt>{IS_MAC ? "⌘K" : "Ctrl+Shift+K"}</dt>
+              <dd>Clear scrollback</dd>
+              <dt>{IS_MAC ? "⌘B" : "Ctrl+Shift+B"}</dt>
+              <dd>Toggle tab sidebar</dd>
+              <dt>{IS_MAC ? "⌘+click" : "Ctrl+click"}</dt>
+              <dd>Open URL in browser</dd>
               <dt>{mod}Shift++ / -</dt>
               <dd>Zoom text in / out (session only)</dd>
               <dt>{mod}Shift+0</dt>

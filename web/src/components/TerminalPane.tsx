@@ -3,6 +3,7 @@ import { Clipboard } from "/wails/runtime.js";
 import { FitAddon } from "xterm-addon-fit";
 import { WebLinksAddon } from "xterm-addon-web-links";
 import { WebglAddon } from "xterm-addon-webgl";
+import { SearchAddon, type ISearchOptions } from "xterm-addon-search";
 import { Terminal } from "xterm";
 import { bridge, type Config } from "../bridge";
 import { consumeSoftwareGLNotice, probeWebGL } from "../gl";
@@ -51,7 +52,17 @@ export function TerminalPane({
   const termRef = useRef<Terminal | null>(null);
   const resizeRef = useRef<() => void>(() => {});
   const restartRef = useRef<() => void>(() => {});
+  const searchRef = useRef<SearchAddon | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [exited, setExited] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchCase, setSearchCase] = useState(false);
+  const [searchRegex, setSearchRegex] = useState(false);
+  const [searchResults, setSearchResults] = useState<{
+    index: number;
+    count: number;
+  } | null>(null);
   // Latest callbacks without re-running the spawn effect.
   const onTitleRef = useRef(onTitle);
   onTitleRef.current = onTitle;
@@ -122,7 +133,7 @@ export function TerminalPane({
     let backendRows = 0;
     let backendCols = 0;
     const term = new Terminal({
-      allowProposedApi: false,
+      allowProposedApi: true,
       convertEol: false,
       cursorBlink: config.cursor_blink,
       fontFamily: config.font_family,
@@ -133,6 +144,12 @@ export function TerminalPane({
     termRef.current = term;
     const fit = new FitAddon();
     term.loadAddon(fit);
+    const search = new SearchAddon();
+    term.loadAddon(search);
+    searchRef.current = search;
+    const searchSub = search.onDidChangeResults((res) =>
+      setSearchResults({ index: res.resultIndex, count: res.resultCount }),
+    );
     term.loadAddon(
       new WebLinksAddon((event, uri) => {
         if (!(IS_MAC ? event.metaKey : event.ctrlKey)) return;
@@ -255,6 +272,16 @@ export function TerminalPane({
       restart();
     };
     paneEl?.addEventListener("terminal-restart", onRestartEvent);
+    const onSearchEvent = () => {
+      const sel = term.getSelection();
+      if (sel && !sel.includes("\n")) setSearchQuery(sel);
+      setSearchOpen(true);
+      requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      });
+    };
+    paneEl?.addEventListener("terminal-search", onSearchEvent);
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     const workspace = element.closest(".terminal-workspace");
@@ -304,11 +331,14 @@ export function TerminalPane({
       paneEl?.removeEventListener("terminal-copy", onCopyEvent);
       paneEl?.removeEventListener("terminal-clear", onClearEvent);
       paneEl?.removeEventListener("terminal-restart", onRestartEvent);
+      paneEl?.removeEventListener("terminal-search", onSearchEvent);
       input.dispose();
       title.dispose();
       offEvent();
       restartRef.current = () => {};
       resizeRef.current = () => {};
+      searchSub.dispose();
+      searchRef.current = null;
       termRef.current = null;
       disposeWebgl();
       term.dispose();
@@ -348,10 +378,49 @@ export function TerminalPane({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
 
+  const searchOptions = (incremental = false): ISearchOptions => ({
+    caseSensitive: searchCase,
+    regex: searchRegex,
+    incremental,
+    decorations: {
+      matchBackground: "#4a4a2a",
+      matchOverviewRuler: "#888844",
+      activeMatchBackground: "#7aa2f7",
+      activeMatchColorOverviewRuler: "#7aa2f7",
+    },
+  });
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    searchRef.current?.clearDecorations();
+    setSearchResults(null);
+    termRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!searchOpen) {
+      searchRef.current?.clearDecorations();
+      setSearchResults(null);
+      return;
+    }
+    if (!searchQuery) {
+      searchRef.current?.clearDecorations();
+      setSearchResults(null);
+      return;
+    }
+    try {
+      searchRef.current?.findNext(searchQuery, searchOptions(true));
+    } catch {
+      setSearchResults({ index: -1, count: 0 });
+    }
+    // searchOptions is intentionally read from current state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchOpen, searchQuery, searchCase, searchRegex]);
+
   // Focus follows the active pane (tab switch, split, click).
   useEffect(() => {
-    if (focused) termRef.current?.focus();
-  }, [focused]);
+    if (focused && !searchOpen) termRef.current?.focus();
+  }, [focused, searchOpen]);
 
   return (
     <div
@@ -389,6 +458,105 @@ export function TerminalPane({
             onClick={() => restartRef.current()}
           >
             Restart
+          </button>
+        </div>
+      ) : null}
+      {searchOpen ? (
+        <div className="pane-search" onMouseDown={(e) => e.stopPropagation()}>
+          <input
+            ref={searchInputRef}
+            className="pane-search-input"
+            type="text"
+            placeholder="Find…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                try {
+                  if (e.shiftKey) {
+                    searchRef.current?.findPrevious(
+                      searchQuery,
+                      searchOptions(false),
+                    );
+                  } else {
+                    searchRef.current?.findNext(
+                      searchQuery,
+                      searchOptions(false),
+                    );
+                  }
+                } catch {
+                  setSearchResults({ index: -1, count: 0 });
+                }
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                closeSearch();
+              }
+            }}
+          />
+          <span className="pane-search-count">
+            {!searchQuery
+              ? ""
+              : searchResults && searchResults.count > 0
+                ? `${
+                    searchResults.index >= 0 ? searchResults.index + 1 : "?"
+                  }/${searchResults.count}`
+                : "0/0"}
+          </span>
+          <button
+            type="button"
+            className={`pane-search-btn ${searchCase ? "active" : ""}`}
+            title="Case sensitive"
+            onClick={() => setSearchCase((v) => !v)}
+          >
+            Aa
+          </button>
+          <button
+            type="button"
+            className={`pane-search-btn ${searchRegex ? "active" : ""}`}
+            title="Regex"
+            onClick={() => setSearchRegex((v) => !v)}
+          >
+            .*
+          </button>
+          <button
+            type="button"
+            className="pane-search-btn"
+            title="Previous match"
+            onClick={() => {
+              try {
+                searchRef.current?.findPrevious(
+                  searchQuery,
+                  searchOptions(false),
+                );
+              } catch {
+                setSearchResults({ index: -1, count: 0 });
+              }
+            }}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            className="pane-search-btn"
+            title="Next match"
+            onClick={() => {
+              try {
+                searchRef.current?.findNext(searchQuery, searchOptions(false));
+              } catch {
+                setSearchResults({ index: -1, count: 0 });
+              }
+            }}
+          >
+            ↓
+          </button>
+          <button
+            type="button"
+            className="pane-search-btn"
+            title="Close search"
+            onClick={closeSearch}
+          >
+            ×
           </button>
         </div>
       ) : null}

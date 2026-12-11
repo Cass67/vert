@@ -45,7 +45,7 @@ opt-in WebGL terminal renderer (Settings → Appearance) for heavy-output
 throughput — off by default because the WebGL glyph atlas mis-renders on
 some displays (fractional scaling); canvas is the correctness baseline.
 
-Not yet: scrollback restore, search, quake mode, transparency.
+Not yet: scrollback restore, quake mode, transparency.
 
 ## Build
 
@@ -101,6 +101,10 @@ go build -o bin/vert ./cmd/vert
 | Equalize split              | double-click the divider                                                                                                                                                               | same                                       |
 | Settings                    | ⌘,                                                                                                                                                                                     | Ctrl+,                                     |
 | Copy / paste                | ⌘C / ⌘V                                                                                                                                                                                | Ctrl+Shift+C / Ctrl+Shift+V                |
+| Find in pane                | ⌘F                                                                                                                                                                                     | Ctrl+Shift+F                               |
+| Clear scrollback            | ⌘K                                                                                                                                                                                     | Ctrl+Shift+K                               |
+| Toggle tab sidebar          | ⌘B                                                                                                                                                                                     | Ctrl+Shift+B                               |
+| Open URL                    | ⌘+click                                                                                                                                                                                | Ctrl+click                                 |
 | Zoom text in / out / reset  | ⌘⇧+ / ⌘⇧- / ⌘⇧0                                                                                                                                                                        | Ctrl+Shift++ / Ctrl+Shift+- / Ctrl+Shift+0 |
 | Drop files on a pane        | inserts single-quoted paths into the focused shell                                                                                                                                     | same                                       |
 
