@@ -147,6 +147,13 @@ export function App() {
       ?.dispatchEvent(new CustomEvent("terminal-copy"));
   }, []);
 
+  const clearPane = useCallback((paneID: string | null) => {
+    if (!paneID) return;
+    document
+      .querySelector(`[data-term-pane="${paneID}"]`)
+      ?.dispatchEvent(new CustomEvent("terminal-clear"));
+  }, []);
+
   // The pane keyboard input goes to: active tab's focused pane.
   const focusedPaneID = useCallback((): string | null => {
     const tab = tabsRef.current.find((t) => t.id === activeRef.current);
@@ -837,6 +844,18 @@ export function App() {
         pasteInto(focusedPaneID(), true);
         return;
       }
+      if (
+        (IS_MAC && mod && !event.shiftKey && !event.altKey && lower === "k") ||
+        (!IS_MAC &&
+          event.ctrlKey &&
+          event.shiftKey &&
+          !event.altKey &&
+          lower === "k")
+      ) {
+        event.preventDefault();
+        clearPane(focusedPaneID());
+        return;
+      }
       if (mod && key === ",") {
         event.preventDefault();
         void bridge.openSettings();
@@ -954,7 +973,16 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [addTab, closePaneOrTab, splitActive, focusPane, toggleZoom, pasteInto]);
+  }, [
+    addTab,
+    closePaneOrTab,
+    splitActive,
+    focusPane,
+    toggleZoom,
+    pasteInto,
+    clearPane,
+    focusedPaneID,
+  ]);
 
   const allPanes = useMemo(
     () => tabs.flatMap((tab) => paneIDs(tab.tree).map((id) => ({ tab, id }))),
@@ -1107,6 +1135,16 @@ export function App() {
           >
             Paste slowly
             <span className="menu-key">{IS_MAC ? "⌘⌥V" : "Ctrl+Alt+V"}</span>
+          </button>
+          <button
+            className="menu-item has-key"
+            onClick={() => {
+              clearPane(paneMenu.paneID);
+              setPaneMenu(null);
+            }}
+          >
+            Clear scrollback
+            <span className="menu-key">{IS_MAC ? "⌘K" : "Ctrl+Shift+K"}</span>
           </button>
           <div className="menu-sep" />
           <button

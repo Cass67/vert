@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clipboard } from "/wails/runtime.js";
 import { FitAddon } from "xterm-addon-fit";
 import { WebLinksAddon } from "xterm-addon-web-links";
@@ -50,6 +50,8 @@ export function TerminalPane({
   const host = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const resizeRef = useRef<() => void>(() => {});
+  const restartRef = useRef<() => void>(() => {});
+  const [exited, setExited] = useState(false);
   // Latest callbacks without re-running the spawn effect.
   const onTitleRef = useRef(onTitle);
   onTitleRef.current = onTitle;
@@ -114,6 +116,7 @@ export function TerminalPane({
     element.replaceChildren();
     let disposed = false;
     let started = false;
+    let isExited = false;
     let pendingInput = "";
     let resizeFrame = 0;
     let backendRows = 0;
@@ -172,6 +175,8 @@ export function TerminalPane({
       if (event.data) term.write(b64ToBytes(event.data));
       if (event.closed) {
         started = false;
+        isExited = true;
+        setExited(true);
         term.writeln("\r\n[process exited]");
       }
     });
@@ -182,6 +187,10 @@ export function TerminalPane({
     };
     const input = term.onData((data) => {
       if (!started) {
+        if (isExited) {
+          if (data === "\r" || data === "\n") restart();
+          return;
+        }
         pendingInput += data;
         return;
       }
@@ -237,6 +246,15 @@ export function TerminalPane({
       term.focus();
     };
     paneEl?.addEventListener("terminal-copy", onCopyEvent);
+    const onClearEvent = () => {
+      term.clear();
+      term.focus();
+    };
+    paneEl?.addEventListener("terminal-clear", onClearEvent);
+    const onRestartEvent = () => {
+      restart();
+    };
+    paneEl?.addEventListener("terminal-restart", onRestartEvent);
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     const workspace = element.closest(".terminal-workspace");
@@ -244,23 +262,38 @@ export function TerminalPane({
     if (element.clientWidth >= 2 && element.clientHeight >= 2) fit.fit();
     backendRows = term.rows;
     backendCols = term.cols;
-    void bridge
-      .start(id, term.rows, term.cols, cwdRef.current)
-      .then(() => {
-        if (disposed) {
-          void bridge.close(id);
-          return;
-        }
-        started = true;
-        resize();
-        if (pendingInput) {
-          write(pendingInput);
-          pendingInput = "";
-        }
-      })
-      .catch((error: unknown) => {
-        if (!disposed) onNotifyRef.current(String(error));
-      });
+    const spawn = () => {
+      void bridge
+        .start(id, term.rows, term.cols, cwdRef.current)
+        .then(() => {
+          if (disposed) {
+            void bridge.close(id);
+            return;
+          }
+          started = true;
+          isExited = false;
+          setExited(false);
+          resize();
+          if (pendingInput) {
+            write(pendingInput);
+            pendingInput = "";
+          }
+        })
+        .catch((error: unknown) => {
+          if (!disposed) onNotifyRef.current(String(error));
+        });
+    };
+    const restart = () => {
+      if (started || disposed) return;
+      pendingInput = "";
+      isExited = false;
+      setExited(false);
+      term.write("\r\n");
+      spawn();
+      term.focus();
+    };
+    restartRef.current = restart;
+    spawn();
 
     return () => {
       disposed = true;
@@ -269,9 +302,12 @@ export function TerminalPane({
       workspace?.removeEventListener("terminal-resize-end", resize);
       paneEl?.removeEventListener("terminal-paste", onPasteEvent);
       paneEl?.removeEventListener("terminal-copy", onCopyEvent);
+      paneEl?.removeEventListener("terminal-clear", onClearEvent);
+      paneEl?.removeEventListener("terminal-restart", onRestartEvent);
       input.dispose();
       title.dispose();
       offEvent();
+      restartRef.current = () => {};
       resizeRef.current = () => {};
       termRef.current = null;
       disposeWebgl();
@@ -344,6 +380,18 @@ export function TerminalPane({
       }}
     >
       <div ref={host} className="terminal-host" />
+      {exited ? (
+        <div className="pane-exited-banner">
+          <span>Process exited — press Enter to restart</span>
+          <button
+            type="button"
+            className="pane-exited-btn"
+            onClick={() => restartRef.current()}
+          >
+            Restart
+          </button>
+        </div>
+      ) : null}
       <div className="pane-chrome pane-controls">
         <button
           className="pane-grip"

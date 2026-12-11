@@ -221,3 +221,56 @@ func TestCloseWindowEndsOnlyItsPanes(t *testing.T) {
 	}
 	_ = s.Close("b1")
 }
+
+func TestRestartAfterExit(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("SHELL", "/bin/sh")
+	events := make(chan Event, 256)
+	s := New(func(_, _ string, data any) { events <- data.(Event) })
+	defer func() { _ = s.Close("p1") }()
+
+	if err := s.Start("p1", 24, 80, "", ""); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	if err := s.Write("p1", "exit\n"); err != nil {
+		t.Fatalf("write exit: %v", err)
+	}
+
+	waitFor := func(desc string, match func(Event) bool) {
+		deadline := time.After(5 * time.Second)
+		for {
+			select {
+			case ev, ok := <-events:
+				if !ok {
+					t.Fatalf("events closed while waiting for %s", desc)
+				}
+				if match(ev) {
+					return
+				}
+			case <-deadline:
+				t.Fatalf("timed out waiting for %s", desc)
+			}
+		}
+	}
+	waitFor("pane close", func(ev Event) bool { return ev.ID == "p1" && ev.Closed })
+
+	if err := s.Start("p1", 24, 80, "", ""); err != nil {
+		t.Fatalf("restart: %v", err)
+	}
+	if err := s.Write("p1", "echo restarted-ok\n"); err != nil {
+		t.Fatalf("write echo: %v", err)
+	}
+
+	var out strings.Builder
+	waitFor("restarted output", func(ev Event) bool {
+		if ev.ID != "p1" || ev.Data == "" {
+			return false
+		}
+		raw, err := base64.StdEncoding.DecodeString(ev.Data)
+		if err != nil {
+			t.Fatalf("decode frame: %v", err)
+		}
+		out.Write(raw)
+		return strings.Contains(plain(out.String()), "\nrestarted-ok\n")
+	})
+}

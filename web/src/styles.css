@@ -314,6 +314,35 @@ body {
   padding: 0.5rem 0.65rem;
 }
 
+.pane-exited-banner {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+}
+
+.pane-exited-btn {
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  padding: 3px 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* ---- settings window (its own native window, ?settings=1) ---- */
 .settings-app {
   display: flex;
