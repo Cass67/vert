@@ -22,7 +22,11 @@ body,
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   font-size: 13px;
   overflow: hidden;
 }
@@ -64,6 +68,7 @@ body {
 
 /* ---- tab sidebar ---- */
 .tab-sidebar {
+  position: relative;
   width: 220px;
   flex: none;
   display: flex;
@@ -74,6 +79,45 @@ body {
 .app.right .tab-sidebar {
   border-right: 0;
   border-left: 1px solid var(--border);
+}
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -3px;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 6;
+}
+.sidebar-resizer:hover {
+  background: var(--accent);
+  opacity: 0.5;
+}
+.app.right .sidebar-resizer {
+  right: auto;
+  left: -3px;
+}
+.sidebar-reveal-btn {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+.sidebar-reveal-btn:hover {
+  color: var(--text);
+  border-color: var(--text);
+}
+.app.right .sidebar-reveal-btn {
+  left: auto;
+  right: 8px;
 }
 .sidebar-head {
   display: flex;

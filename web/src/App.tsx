@@ -99,6 +99,10 @@ export function App() {
   const [zoomDelta, setZoomDelta] = useState(0);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [paneMenu, setPaneMenu] = useState<PaneMenuState | null>(null);
+  // Draft width while dragging the sidebar resizer; null means "use config".
+  const [sidebarWidthDraft, setSidebarWidthDraft] = useState<number | null>(
+    null,
+  );
   // Slot registry: pane id → the DOM element its host portals into. Owned
   // here, not per tab, so a pane survives moving between trees and tabs.
   const [paneSlots, setPaneSlots] = useState<
@@ -128,6 +132,32 @@ export function App() {
   activePanesRef.current = activePanes;
   const dragRef = useRef(drag);
   dragRef.current = drag;
+  const configRef = useRef(config);
+  configRef.current = config;
+
+  const toggleSidebar = useCallback(() => {
+    const cfg = configRef.current;
+    if (!cfg) return;
+    const next = { ...cfg, sidebar_hidden: !cfg.sidebar_hidden };
+    setConfig(next);
+    void bridge.saveConfig(next).catch(() => {});
+    requestAnimationFrame(() => {
+      for (const workspace of document.querySelectorAll(
+        ".terminal-workspace",
+      )) {
+        workspace.dispatchEvent(new Event("terminal-resize-end"));
+      }
+    });
+  }, []);
+
+  const commitSidebarWidth = useCallback((w: number) => {
+    setSidebarWidthDraft(null);
+    const cfg = configRef.current;
+    if (!cfg || cfg.sidebar_width === w) return;
+    const next = { ...cfg, sidebar_width: w };
+    setConfig(next);
+    void bridge.saveConfig(next).catch(() => {});
+  }, []);
 
   // Paste reaches the focused pane as a DOM event: the pane owns the
   // terminal, the clipboard read and the slow-paste pacing, so App only
@@ -856,6 +886,18 @@ export function App() {
         clearPane(focusedPaneID());
         return;
       }
+      if (
+        (IS_MAC && mod && !event.shiftKey && !event.altKey && lower === "b") ||
+        (!IS_MAC &&
+          event.ctrlKey &&
+          event.shiftKey &&
+          !event.altKey &&
+          lower === "b")
+      ) {
+        event.preventDefault();
+        toggleSidebar();
+        return;
+      }
       if (mod && key === ",") {
         event.preventDefault();
         void bridge.openSettings();
@@ -982,6 +1024,7 @@ export function App() {
     pasteInto,
     clearPane,
     focusedPaneID,
+    toggleSidebar,
   ]);
 
   const allPanes = useMemo(
@@ -1034,7 +1077,23 @@ export function App() {
           startTabDrag(tabID, tab?.name ?? "tab")(event);
         }}
         onSettings={() => void bridge.openSettings()}
+        width={sidebarWidthDraft ?? config.sidebar_width}
+        hidden={config.sidebar_hidden}
+        side={config.tab_side}
+        onResizeWidth={setSidebarWidthDraft}
+        onCommitWidth={commitSidebarWidth}
+        onToggleSidebar={toggleSidebar}
       />
+      {config.sidebar_hidden ? (
+        <button
+          type="button"
+          className="sidebar-reveal-btn"
+          title={`Show sidebar (${IS_MAC ? "⌘B" : "Ctrl+Shift+B"})`}
+          onClick={toggleSidebar}
+        >
+          ☰
+        </button>
+      ) : null}
       <main className="content">
         {tabs.map((tab) => (
           <div

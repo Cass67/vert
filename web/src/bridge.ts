@@ -32,6 +32,8 @@ export type Config = {
   slow_paste_delay_ms: number;
   slow_paste_chunk: number;
   slow_paste_default: boolean;
+  sidebar_width: number;
+  sidebar_hidden: boolean;
 };
 
 export const DEFAULT_CONFIG: Config = {
@@ -47,6 +49,8 @@ export const DEFAULT_CONFIG: Config = {
   slow_paste_delay_ms: 20,
   slow_paste_chunk: 16,
   slow_paste_default: false,
+  sidebar_width: 220,
+  sidebar_hidden: false,
 };
 
 // Wails delivers a payload as event.data, sometimes wrapped in an array.

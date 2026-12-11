@@ -33,6 +33,10 @@ type Config struct {
 	// SlowPasteDefault makes the ordinary paste chords paste slowly too, so
 	// a slow serial link needs no second shortcut to remember.
 	SlowPasteDefault bool `toml:"slow_paste_default" json:"slow_paste_default"`
+	// SidebarWidth is the sidebar's width in CSS pixels; SidebarHidden
+	// collapses it entirely. Clamped to [140, 480].
+	SidebarWidth  int  `toml:"sidebar_width" json:"sidebar_width"`
+	SidebarHidden bool `toml:"sidebar_hidden" json:"sidebar_hidden"`
 }
 
 // Default returns the settings vert ships with.
@@ -52,6 +56,7 @@ func Default() Config {
 		// iTerm2's slow paste defaults: 16 bytes every 20ms.
 		SlowPasteDelayMS: 20,
 		SlowPasteChunk:   16,
+		SidebarWidth:     220,
 	}
 }
 
@@ -118,6 +123,15 @@ func clamp(cfg Config) Config {
 	}
 	if cfg.SlowPasteChunk < 1 || cfg.SlowPasteChunk > 4096 {
 		cfg.SlowPasteChunk = def.SlowPasteChunk
+	}
+	// 0 means an old config predates the field; anything else outside
+	// [140, 480] is clamped to keep the sidebar usable on-screen.
+	if cfg.SidebarWidth == 0 {
+		cfg.SidebarWidth = def.SidebarWidth
+	} else if cfg.SidebarWidth < 140 {
+		cfg.SidebarWidth = 140
+	} else if cfg.SidebarWidth > 480 {
+		cfg.SidebarWidth = 480
 	}
 	return cfg
 }

@@ -18,6 +18,12 @@ type Props = {
   onColor: (id: string, color: string) => void;
   onTabDragStart: (id: string, event: React.PointerEvent) => void;
   onSettings: () => void;
+  width: number;
+  hidden: boolean;
+  side: "left" | "right";
+  onResizeWidth: (width: number) => void;
+  onCommitWidth: (width: number) => void;
+  onToggleSidebar: () => void;
 };
 
 type Menu = { id: string; x: number; y: number };
@@ -29,6 +35,7 @@ const KEY_SPLIT_RIGHT = IS_MAC ? `${MOD}D` : `${MOD}Shift+D`;
 const KEY_SPLIT_DOWN = IS_MAC ? `${MOD}Shift+D` : `${MOD}Shift+E`;
 const KEY_PASTE = IS_MAC ? `${MOD}V` : `${MOD}Shift+V`;
 const KEY_PASTE_SLOW = IS_MAC ? `${MOD}⌥V` : `${MOD}Alt+V`;
+const KEY_TOGGLE_SIDEBAR = IS_MAC ? `${MOD}B` : `${MOD}Shift+B`;
 
 // TabSidebar is the point of the whole app: tabs down the side, each with a
 // name and a color. Right-click (or the dot) opens the tab menu; double-click
@@ -51,6 +58,12 @@ export function TabSidebar({
   onColor,
   onTabDragStart,
   onSettings,
+  width,
+  hidden,
+  side,
+  onResizeWidth,
+  onCommitWidth,
+  onToggleSidebar,
 }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -127,11 +140,51 @@ export function TabSidebar({
     setMenu(null);
   };
 
+  if (hidden) {
+    return null;
+  }
+
   return (
     <aside
       className={`tab-sidebar ${dropHint ? "drop-hint" : ""}`}
       data-sidebar="1"
+      style={{ width }}
     >
+      <div
+        className="sidebar-resizer"
+        title="Drag to resize sidebar"
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          const startX = event.clientX;
+          const startWidth = width;
+          let lastWidth = startWidth;
+          const onMove = (e: PointerEvent) => {
+            const delta =
+              side === "left" ? e.clientX - startX : startX - e.clientX;
+            const next = Math.min(
+              480,
+              Math.max(140, Math.round(startWidth + delta)),
+            );
+            lastWidth = next;
+            onResizeWidth(next);
+          };
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            onCommitWidth(lastWidth);
+            for (const workspace of document.querySelectorAll(
+              ".terminal-workspace",
+            )) {
+              workspace.dispatchEvent(new Event("terminal-resize-end"));
+            }
+          };
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        }}
+      />
       <div className="sidebar-head">
         <span className="app-name">vert</span>
         <div className="sidebar-actions">
@@ -298,6 +351,15 @@ export function TabSidebar({
             Split Down<span className="menu-key">{KEY_SPLIT_DOWN}</span>
           </button>
           <div className="menu-sep" />
+          <button
+            className="menu-item has-key"
+            onClick={() => {
+              setAppMenu(null);
+              onToggleSidebar();
+            }}
+          >
+            Hide Sidebar<span className="menu-key">{KEY_TOGGLE_SIDEBAR}</span>
+          </button>
           <button
             className="menu-item has-key"
             onClick={() => {
