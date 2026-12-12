@@ -139,6 +139,20 @@ export function SettingsApp() {
                 onChange={number("font_size")}
               />
             </PrefRow>
+            <PrefRow label="Cursor style">
+              <select
+                value={config.cursor_style}
+                onChange={(event) =>
+                  change({
+                    cursor_style: event.target.value as Config["cursor_style"],
+                  })
+                }
+              >
+                <option value="block">Block</option>
+                <option value="bar">Bar</option>
+                <option value="underline">Underline</option>
+              </select>
+            </PrefRow>
             <PrefRow label="Cursor">
               <label className="check">
                 <input
@@ -296,6 +310,8 @@ export function SettingsApp() {
               )}
               <dt>{mod},</dt>
               <dd>Settings</dd>
+              <dt>{IS_MAC ? "⌘⇧P" : "Ctrl+Shift+P"}</dt>
+              <dd>Command palette</dd>
               <dt>{IS_MAC ? "⌘C / ⌘V" : "Ctrl+Shift+C / V"}</dt>
               <dd>Copy / paste</dd>
               <dt>{IS_MAC ? "⌘⌥V" : "Ctrl+Alt+V"}</dt>

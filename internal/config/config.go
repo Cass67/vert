@@ -23,6 +23,7 @@ type Config struct {
 	Theme          string  `toml:"theme" json:"theme"`
 	TabSide        string  `toml:"tab_side" json:"tab_side"`
 	CursorBlink    bool    `toml:"cursor_blink" json:"cursor_blink"`
+	CursorStyle    string  `toml:"cursor_style" json:"cursor_style"`
 	RestoreSession bool    `toml:"restore_session" json:"restore_session"`
 	GpuRenderer    bool    `toml:"gpu_renderer" json:"gpu_renderer"`
 	// SlowPasteDelayMS and SlowPasteChunk pace "Paste Slowly": a burst of
@@ -48,6 +49,7 @@ func Default() Config {
 		Theme:          "vert-dark",
 		TabSide:        "left",
 		CursorBlink:    true,
+		CursorStyle:    "block",
 		RestoreSession: true,
 		// Off by default: xterm's WebGL atlas mis-renders glyphs on some
 		// platforms (notably fractional scaling under WebKitGTK). Canvas is
@@ -117,6 +119,9 @@ func clamp(cfg Config) Config {
 	}
 	if cfg.TabSide != "left" && cfg.TabSide != "right" {
 		cfg.TabSide = def.TabSide
+	}
+	if cfg.CursorStyle != "block" && cfg.CursorStyle != "underline" && cfg.CursorStyle != "bar" {
+		cfg.CursorStyle = def.CursorStyle
 	}
 	if cfg.SlowPasteDelayMS < 0 || cfg.SlowPasteDelayMS > 2000 {
 		cfg.SlowPasteDelayMS = def.SlowPasteDelayMS

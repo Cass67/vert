@@ -26,6 +26,9 @@ launching `vert` again asks the running instance for one (each window has its
 own tabs; only the first restores and saves the session). The ☰ menu at the
 top of the tab sidebar has the same actions — New Window, New Tab, splits,
 Settings — with their shortcuts, for when you don't remember the keys.
+⌘⇧P / Ctrl+Shift+P opens the command palette: type to filter every action,
+open tab and theme, then Enter to run it — a keyboard route to the same things,
+including switching tabs and themes by name.
 
 Paste slowly (⌘⌥V / Ctrl+Alt+V, right-click → Paste slowly, or ☰ → Paste
 Slowly) sends the clipboard in small chunks with a pause between them, like
@@ -100,6 +103,7 @@ go build -o bin/vert ./cmd/vert
 | Move tab                    | drag it: between tabs (reorder), onto a pane edge (merges the whole tab there and removes it from the bar), or sidebar space (move to end); double-click empty bar space for a new tab | same                                       |
 | Equalize split              | double-click the divider                                                                                                                                                               | same                                       |
 | Settings                    | ⌘,                                                                                                                                                                                     | Ctrl+,                                     |
+| Command palette             | ⌘⇧P                                                                                                                                                                                    | Ctrl+Shift+P                               |
 | Copy / paste                | ⌘C / ⌘V                                                                                                                                                                                | Ctrl+Shift+C / Ctrl+Shift+V                |
 | Find in pane                | ⌘F                                                                                                                                                                                     | Ctrl+Shift+F                               |
 | Clear scrollback            | ⌘K                                                                                                                                                                                     | Ctrl+Shift+K                               |

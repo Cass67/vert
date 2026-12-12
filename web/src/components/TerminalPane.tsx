@@ -136,6 +136,7 @@ export function TerminalPane({
       allowProposedApi: true,
       convertEol: false,
       cursorBlink: config.cursor_blink,
+      cursorStyle: config.cursor_style,
       fontFamily: config.font_family,
       fontSize: config.font_size,
       scrollback: config.scrollback,
@@ -364,6 +365,7 @@ export function TerminalPane({
       term.options.fontSize = config.font_size;
       term.options.scrollback = config.scrollback;
       term.options.cursorBlink = config.cursor_blink;
+      term.options.cursorStyle = config.cursor_style;
       if (webglRef.current && (fontChanged || !config.gpu_renderer)) {
         disposeWebgl();
       }

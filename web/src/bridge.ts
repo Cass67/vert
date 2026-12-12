@@ -27,6 +27,7 @@ export type Config = {
   theme: string;
   tab_side: "left" | "right";
   cursor_blink: boolean;
+  cursor_style: "block" | "underline" | "bar";
   restore_session: boolean;
   gpu_renderer: boolean;
   slow_paste_delay_ms: number;
@@ -44,6 +45,7 @@ export const DEFAULT_CONFIG: Config = {
   theme: "vert-dark",
   tab_side: "left",
   cursor_blink: true,
+  cursor_style: "block",
   restore_session: true,
   gpu_renderer: false,
   slow_paste_delay_ms: 20,

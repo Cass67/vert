@@ -19,12 +19,14 @@ import {
   type SplitNode,
 } from "./split";
 import { IS_MAC } from "./platform";
-import { themeByName } from "./theme";
+import { THEMES, themeByName } from "./theme";
+import type { PaletteCommand } from "./palette";
 import { installFileDrop, isDuplicateDrop } from "./filedrop";
 import { shellQuotePaths } from "./wire";
 import { TabSidebar } from "./components/TabSidebar";
 import { TerminalTab } from "./components/TerminalTab";
 import { TerminalPaneHost } from "./components/PaneLayer";
+import { CommandPalette } from "./components/CommandPalette";
 
 type Rect = { left: number; top: number; width: number; height: number };
 
@@ -99,6 +101,7 @@ export function App() {
   const [zoomDelta, setZoomDelta] = useState(0);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [paneMenu, setPaneMenu] = useState<PaneMenuState | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   // Draft width while dragging the sidebar resizer; null means "use config".
   const [sidebarWidthDraft, setSidebarWidthDraft] = useState<number | null>(
     null,
@@ -860,6 +863,18 @@ export function App() {
     const onKey = (event: KeyboardEvent) => {
       // Held keys auto-repeat; a stuck split shortcut must not chain-split.
       if (event.repeat) return;
+      const mod = IS_MAC ? event.metaKey : event.ctrlKey;
+      const key = event.key;
+      const lower = key.toLowerCase();
+
+      // The palette toggle works from anywhere, including the palette's own
+      // input, so it is checked before the "is the user typing?" guard.
+      if (mod && event.shiftKey && !event.altKey && lower === "p") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+        return;
+      }
+
       const target = event.target as HTMLElement | null;
       const typing =
         (target instanceof HTMLInputElement ||
@@ -867,10 +882,6 @@ export function App() {
           target instanceof HTMLSelectElement) &&
         !target.classList.contains("xterm-helper-textarea");
       if (typing) return;
-
-      const mod = IS_MAC ? event.metaKey : event.ctrlKey;
-      const key = event.key;
-      const lower = key.toLowerCase();
 
       // A pane that already acted on the key (its terminal, copy/paste)
       // must not be acted on again here.
@@ -1064,6 +1075,134 @@ export function App() {
         : null,
     [config, zoomDelta],
   );
+
+  // Every palette entry routes through the same callbacks the menus and
+  // shortcuts use, so the palette never grows its own logic — only labels.
+  const paletteCommands = useMemo<PaletteCommand[]>(() => {
+    const focused = () => {
+      const tab = tabs.find((t) => t.id === active);
+      if (!tab) return null;
+      const pane = activePanes[tab.id] ?? paneIDs(tab.tree)[0];
+      return pane ? { tab, pane } : null;
+    };
+    const commands: PaletteCommand[] = [
+      {
+        id: "action:new-tab",
+        label: "New Tab",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘⇧T" : "Ctrl+Shift+T",
+        run: addTab,
+      },
+      {
+        id: "action:new-window",
+        label: "New Window",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘⇧N" : "Ctrl+Shift+N",
+        run: () => void bridge.newWindow(),
+      },
+      {
+        id: "action:split-right",
+        label: "Split Right",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘D" : "Ctrl+Shift+D",
+        run: () => splitActive("row"),
+      },
+      {
+        id: "action:split-down",
+        label: "Split Down",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘⇧D" : "Ctrl+Shift+E",
+        run: () => splitActive("col"),
+      },
+      {
+        id: "action:zoom-pane",
+        label: "Zoom / Unzoom Pane",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘⇧↩" : "Ctrl+Shift+↩",
+        run: () => {
+          const f = focused();
+          if (f) toggleZoom(f.tab.id, f.pane);
+        },
+      },
+      {
+        id: "action:find-pane",
+        label: "Find in Pane",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘F" : "Ctrl+Shift+F",
+        run: () => searchPane(focusedPaneID()),
+      },
+      {
+        id: "action:clear-scrollback",
+        label: "Clear Scrollback",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘K" : "Ctrl+Shift+K",
+        run: () => clearPane(focusedPaneID()),
+      },
+      {
+        id: "action:toggle-sidebar",
+        label: "Toggle Tab Sidebar",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘B" : "Ctrl+Shift+B",
+        run: toggleSidebar,
+      },
+      {
+        id: "action:paste",
+        label: "Paste",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘V" : "Ctrl+Shift+V",
+        run: () => pasteInto(focusedPaneID(), false),
+      },
+      {
+        id: "action:paste-slowly",
+        label: "Paste Slowly",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘⌥V" : "Ctrl+Alt+V",
+        run: () => pasteInto(focusedPaneID(), true),
+      },
+      {
+        id: "action:settings",
+        label: "Settings",
+        category: "Action",
+        shortcut: IS_MAC ? "⌘," : "Ctrl+,",
+        run: () => void bridge.openSettings(),
+      },
+    ];
+    for (const tab of tabs) {
+      commands.push({
+        id: `tab:${tab.id}`,
+        label: tab.name,
+        category: "Tab",
+        run: () => setActive(tab.id),
+      });
+    }
+    for (const [name, theme] of Object.entries(THEMES)) {
+      commands.push({
+        id: `theme:${name}`,
+        label: theme.label,
+        category: "Theme",
+        run: () => {
+          const cfg = configRef.current;
+          if (!cfg || cfg.theme === name) return;
+          const next = { ...cfg, theme: name };
+          setConfig(next);
+          void bridge.saveConfig(next).catch(() => {});
+        },
+      });
+    }
+    return commands;
+  }, [
+    tabs,
+    active,
+    activePanes,
+    addTab,
+    splitActive,
+    toggleZoom,
+    searchPane,
+    clearPane,
+    toggleSidebar,
+    pasteInto,
+    focusedPaneID,
+  ]);
 
   if (!config || !paneConfig) return <div className="boot">vert</div>;
 
@@ -1295,6 +1434,11 @@ export function App() {
           {notice}
         </div>
       ) : null}
+      <CommandPalette
+        open={paletteOpen}
+        commands={paletteCommands}
+        onClose={() => setPaletteOpen(false)}
+      />
     </div>
   );
 }

@@ -51,3 +51,50 @@ func TestSaveLoadSidebar(t *testing.T) {
 		t.Errorf("SidebarHidden = %v, want %v", got.SidebarHidden, want.SidebarHidden)
 	}
 }
+
+func TestDefaultCursorStyle(t *testing.T) {
+	c := Default()
+	if c.CursorStyle != "block" {
+		t.Errorf("CursorStyle = %q, want %q", c.CursorStyle, "block")
+	}
+}
+
+func TestClampCursorStyle(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"", "block"},
+		{"bogus", "block"},
+		{"vertical", "block"},
+		{"block", "block"},
+		{"underline", "underline"},
+		{"bar", "bar"},
+		{"BAR", "block"},
+	}
+	for _, c := range cases {
+		got := clamp(Config{CursorStyle: c.in}).CursorStyle
+		if got != c.want {
+			t.Errorf("clamp(CursorStyle=%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+func TestSaveLoadCursorStyle(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+
+	for _, style := range []string{"bar", "underline"} {
+		want := Default()
+		want.CursorStyle = style
+		if err := Save(want); err != nil {
+			t.Fatalf("Save(%q): %v", style, err)
+		}
+		got, err := Load()
+		if err != nil {
+			t.Fatalf("Load(%q): %v", style, err)
+		}
+		if got.CursorStyle != want.CursorStyle {
+			t.Errorf("CursorStyle = %q, want %q", got.CursorStyle, want.CursorStyle)
+		}
+	}
+}
