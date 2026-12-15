@@ -1,7 +1,8 @@
 // Package session persists the window's layout — tab order, names, colors,
-// split trees, and each pane's working directory — so a launch can pick up
-// where the last one left off. The frontend owns the shape; this package
-// resolves live cwds from the shell processes and writes the file atomically.
+// split trees, each pane's working directory and recent scrollback — so a
+// launch can pick up where the last one left off. The frontend owns the shape;
+// this package resolves live cwds from the shell processes, bounds scrollback
+// and writes the file atomically.
 package session
 
 import (
@@ -11,18 +12,22 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"unicode/utf8"
 )
 
 // Tab is one saved tab. Tree is a split tree whose leaves are pane indices
 // into CWDs (file form) or PaneIDs (save form, resolved by Save).
 type Tab struct {
-	Name       string          `json:"name"`
-	Renamed    bool            `json:"renamed"`
-	Color      string          `json:"color"`
-	Tree       json.RawMessage `json:"tree"`
-	PaneIDs    []string        `json:"pane_ids,omitempty"`
-	CWDs       []string        `json:"cwds,omitempty"`
-	ActivePane int             `json:"active_pane"`
+	Name    string          `json:"name"`
+	Renamed bool            `json:"renamed"`
+	Color   string          `json:"color"`
+	Tree    json.RawMessage `json:"tree"`
+	PaneIDs []string        `json:"pane_ids,omitempty"`
+	CWDs    []string        `json:"cwds,omitempty"`
+	// Scrollbacks aligns with CWDs: recent terminal output per pane, capped
+	// so a session file never grows without bound. Optional for old files.
+	Scrollbacks []string `json:"scrollbacks,omitempty"`
+	ActivePane  int      `json:"active_pane"`
 }
 
 // Layout is the whole window state.
@@ -37,6 +42,10 @@ const (
 	maxTabs        = 100
 	maxPanesPerTab = 64
 	maxNameLen     = 256
+	// Scrollback is bounded twice: per pane and across the whole layout. Keep
+	// the tail (the most recent output) when a pane is over budget.
+	maxScrollbackPerPane = 256 << 10 // 256 KiB
+	maxScrollbackTotal   = 4 << 20   // 4 MiB
 )
 
 // Service is the Wails-bound session API.
@@ -67,6 +76,7 @@ func (s *Service) Save(layout Layout) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	remainingScrollback := maxScrollbackTotal
 	for i := range layout.Tabs {
 		tab := &layout.Tabs[i]
 		if len(tab.PaneIDs) > maxPanesPerTab {
@@ -81,6 +91,7 @@ func (s *Service) Save(layout Layout) error {
 				tab.CWDs[j] = s.CWD(id)
 			}
 		}
+		tab.Scrollbacks = normalizeScrollbacks(tab.Scrollbacks, len(tab.PaneIDs), &remainingScrollback)
 		tab.PaneIDs = nil
 	}
 	layout.Version = 1
@@ -129,6 +140,13 @@ func (s *Service) Load() (Layout, error) {
 	if layout.Version != 1 {
 		return Layout{}, nil
 	}
+	// Clamp on load too: a hand-edited or hostile session file should not
+	// hand the frontend megabytes of scrollback.
+	remainingScrollback := maxScrollbackTotal
+	for i := range layout.Tabs {
+		tab := &layout.Tabs[i]
+		tab.Scrollbacks = normalizeScrollbacks(tab.Scrollbacks, len(tab.CWDs), &remainingScrollback)
+	}
 	return layout, nil
 }
 
@@ -141,4 +159,53 @@ func (s *Service) Clear() error {
 		return err
 	}
 	return nil
+}
+
+// normalizeScrollbacks aligns scrollbacks with the pane count, truncates each
+// pane's tail to its cap and spends the remaining total budget. It returns nil
+// when there is nothing to save so empty scrollback never bloats the file.
+func normalizeScrollbacks(scrollbacks []string, panes int, remaining *int) []string {
+	if len(scrollbacks) == 0 || panes == 0 {
+		return nil
+	}
+	out := make([]string, panes)
+	any := false
+	for i := 0; i < panes && i < len(scrollbacks); i++ {
+		s := clampScrollback(scrollbacks[i], maxScrollbackPerPane)
+		if len(s) > *remaining {
+			s = tailBytes(s, *remaining)
+		}
+		*remaining -= len(s)
+		if s != "" {
+			any = true
+			out[i] = s
+		}
+	}
+	if !any {
+		return nil
+	}
+	return out
+}
+
+// clampScrollback keeps the last max bytes of s, starting on a UTF-8 rune
+// boundary so truncation never produces mojibake.
+func clampScrollback(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	return tailBytes(s, max)
+}
+
+func tailBytes(s string, max int) string {
+	if max <= 0 {
+		return ""
+	}
+	if len(s) <= max {
+		return s
+	}
+	start := len(s) - max
+	for start < len(s) && !utf8.RuneStart(s[start]) {
+		start++
+	}
+	return s[start:]
 }

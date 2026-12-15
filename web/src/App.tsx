@@ -22,6 +22,7 @@ import { IS_MAC } from "./platform";
 import { THEMES, themeByName } from "./theme";
 import type { PaletteCommand } from "./palette";
 import { installFileDrop, isDuplicateDrop } from "./filedrop";
+import { collectScrollbacks } from "./scrollback";
 import { shellQuotePaths } from "./wire";
 import { TabSidebar } from "./components/TabSidebar";
 import { TerminalTab } from "./components/TerminalTab";
@@ -270,10 +271,13 @@ export function App() {
   useEffect(() => {
     if (!config || !config.restore_session || !IS_PRIMARY || tabs.length === 0)
       return;
-    const save = () =>
+    const save = () => {
+      const ids = tabs.flatMap((tab) => paneIDs(tab.tree));
+      const scrollbacks = collectScrollbacks(ids);
       void bridge
-        .saveSession(buildLayout(tabs, active, activePanes))
+        .saveSession(buildLayout(tabs, active, activePanes, scrollbacks))
         .catch((error: unknown) => console.warn("session save failed", error));
+    };
     const debounce = window.setTimeout(save, 800);
     const interval = window.setInterval(save, 15000);
     window.addEventListener("blur", save);
@@ -443,6 +447,9 @@ export function App() {
         color: "",
         tree: { id: paneID },
         dirs: { [paneID]: srcTab.dirs[paneID] ?? "" },
+        scrollback: srcTab.scrollback?.[paneID]
+          ? { [paneID]: srcTab.scrollback[paneID] }
+          : {},
         zoom: null,
       };
       setTabs((ts) => {
@@ -547,6 +554,7 @@ export function App() {
                 ...tab,
                 tree,
                 dirs: { ...tab.dirs, ...srcTab.dirs },
+                scrollback: { ...tab.scrollback, ...srcTab.scrollback },
                 zoom: null,
               },
             ];
@@ -1280,6 +1288,7 @@ export function App() {
             key={id}
             id={id}
             cwd={tab.dirs[id] ?? ""}
+            scrollback={tab.scrollback?.[id] ?? ""}
             config={paneConfig}
             visible={visible}
             focused={focused}

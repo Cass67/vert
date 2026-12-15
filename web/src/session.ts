@@ -1,7 +1,7 @@
 // The tab model and its conversation with the session file on disk. Tree
-// leaves are pane IDs in memory but indices into cwds in the saved file, so
-// restore can hand every pane a fresh id and never collide with tabs created
-// later.
+// leaves are pane IDs in memory but indices into cwds/scrollbacks in the saved
+// file, so restore can hand every pane a fresh id and never collide with tabs
+// created later.
 import { isPane, paneIDs, type SplitNode } from "./split";
 
 export type Tab = {
@@ -11,6 +11,10 @@ export type Tab = {
   color: string;
   tree: SplitNode;
   dirs: Record<string, string>;
+  // Initial scrollback text captured from the previous session, keyed by
+  // pane id. It is written into the fresh xterm buffer on mount and then the
+  // live buffer (which includes it) is collected again on the next save.
+  scrollback: Record<string, string>;
   zoom: string | null;
 };
 
@@ -43,6 +47,7 @@ export function makeTab(cwd = ""): Tab {
     renamed: false,
     color: "",
     dirs: { [pane]: cwd },
+    scrollback: {},
     tree: { id: pane },
     zoom: null,
   };
@@ -58,6 +63,8 @@ export type SavedTab = {
   color: string;
   tree: SavedNode;
   cwds: string[];
+  // Optional for sessions written before scrollback restore existed.
+  scrollbacks?: string[];
   active_pane: number;
 };
 
@@ -67,7 +74,8 @@ export type SavedLayout = {
   tabs: SavedTab[];
 };
 
-// What Save sends: Go fills in cwds from the live shell processes.
+// What Save sends: Go fills in cwds from the live shell processes and keeps
+// scrollbacks aligned with pane_ids.
 export type SaveTab = Omit<SavedTab, "cwds"> & { pane_ids: string[] };
 export type SaveLayout = {
   version: number;
@@ -79,6 +87,7 @@ export function buildLayout(
   tabs: Tab[],
   active: string,
   activePanes: Record<string, string>,
+  scrollbacks: Record<string, string> = {},
 ): SaveLayout {
   const convert = (node: SplitNode, index: Map<string, number>): SavedNode =>
     isPane(node)
@@ -104,6 +113,7 @@ export function buildLayout(
         color: tab.color,
         tree: convert(tab.tree, index),
         pane_ids: ids,
+        scrollbacks: ids.map((id) => scrollbacks[id] ?? ""),
         active_pane: Math.max(0, ids.indexOf(activePanes[tab.id] ?? ids[0])),
       };
     }),
@@ -156,8 +166,14 @@ export function rebuildLayout(layout: SavedLayout | null): Restored | null {
       const tabID = newTabID();
       const ids = saved.cwds.map(() => newPaneID(tabID));
       const dirs: Record<string, string> = {};
+      const scrollback: Record<string, string> = {};
+      const savedScrollbacks = Array.isArray(saved.scrollbacks)
+        ? saved.scrollbacks
+        : [];
       ids.forEach((id, i) => {
         dirs[id] = typeof saved.cwds[i] === "string" ? saved.cwds[i] : "";
+        const text = savedScrollbacks[i];
+        if (typeof text === "string" && text !== "") scrollback[id] = text;
       });
       const convert = (node: SavedNode): SplitNode =>
         typeof node === "number"
@@ -175,6 +191,7 @@ export function rebuildLayout(layout: SavedLayout | null): Restored | null {
         color: typeof saved.color === "string" ? saved.color : "",
         tree: convert(saved.tree),
         dirs,
+        scrollback,
         zoom: null,
       });
       activePanes[tabID] =

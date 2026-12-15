@@ -14,10 +14,18 @@ run: build
 macapp: build
     ./build/macapp.sh
 
+# Install binary, desktop entry and icons into ~/.local (PREFIX= overrides)
+install-linux: build
+    ./build/install-linux.sh
+
+# Build a release archive for the current OS in dist/
+package: build
+    ./build/package.sh
+
 # Go tests
 test:
     go test ./...
 
-# Frontend tests
+# Frontend tests (patches the pinned WebGL addon first)
 test-web:
-    cd web && bun test
+    cd web && bun run test

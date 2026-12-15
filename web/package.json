@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "test": "bun test"
+    "dev": "bun scripts/patch-xterm-webgl.mjs && vite",
+    "build": "bun scripts/patch-xterm-webgl.mjs && tsc --noEmit && vite build",
+    "test": "bun scripts/patch-xterm-webgl.mjs && bun test"
   },
   "dependencies": {
     "react": "^18.3.1",

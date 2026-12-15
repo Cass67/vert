@@ -9,11 +9,13 @@ import { bridge, type Config } from "../bridge";
 import { consumeSoftwareGLNotice, probeWebGL } from "../gl";
 import { IS_MAC } from "../platform";
 import { themeByName } from "../theme";
+import { registerScrollbackPane, restoredScrollbackText } from "../scrollback";
 import { b64ToBytes, pasteText } from "../wire";
 
 type Props = {
   id: string;
   cwd: string;
+  scrollback?: string;
   config: Config;
   focused: boolean;
   showRing: boolean;
@@ -37,6 +39,7 @@ type Props = {
 export function TerminalPane({
   id,
   cwd,
+  scrollback = "",
   config,
   focused,
   showRing,
@@ -72,8 +75,9 @@ export function TerminalPane({
   // their saved cwd, new ones "" (home).
   const cwdRef = useRef(cwd);
   cwdRef.current = cwd;
-  // GPU renderer is opt-in (config) because xterm's WebGL atlas mis-renders
-  // glyphs on some setups — notably fractional scaling under WebKitGTK.
+  // GPU renderer is opt-in (config): it needs a hardware GL context, and the
+  // pinned xterm-addon-webgl build is patched at build time for atlas, mipmap
+  // and fractional-scaling glyph defects.
   const gpuRef = useRef(config.gpu_renderer);
   gpuRef.current = config.gpu_renderer;
   // Slow paste pacing, read at paste time so settings changes apply without
@@ -161,8 +165,22 @@ export function TerminalPane({
       }),
     );
     term.open(element);
+    const unregisterScrollback = registerScrollbackPane(id, term);
+    // Restored history is written before the shell spawns so it sits above
+    // the new prompt and arrives in the same xterm write queue as PTY output.
+    if (scrollback) term.write(restoredScrollbackText(scrollback));
 
-    if (gpuRef.current) enableWebgl(term);
+    if (gpuRef.current) {
+      enableWebgl(term);
+      // If a custom font finishes loading after the initial measurement,
+      // discard the atlas built from the fallback metrics and refit.
+      void document.fonts?.ready.then(() => {
+        if (disposed || !webglRef.current) return;
+        webglRef.current.clearTextureAtlas();
+        term.refresh(0, term.rows - 1);
+        resize();
+      });
+    }
 
     const resize = () => {
       if (resizeFrame) return;
@@ -341,6 +359,7 @@ export function TerminalPane({
       searchSub.dispose();
       searchRef.current = null;
       termRef.current = null;
+      unregisterScrollback();
       disposeWebgl();
       term.dispose();
       element.replaceChildren();

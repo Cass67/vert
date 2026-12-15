@@ -51,9 +51,10 @@ func Default() Config {
 		CursorBlink:    true,
 		CursorStyle:    "block",
 		RestoreSession: true,
-		// Off by default: xterm's WebGL atlas mis-renders glyphs on some
-		// platforms (notably fractional scaling under WebKitGTK). Canvas is
-		// the correctness baseline; users opt in per machine.
+		// Off by default: GPU rendering depends on a healthy hardware GL
+		// context (software GL is refused at runtime). The pinned
+		// xterm-addon-webgl build is patched at build time for atlas, mipmap
+		// and fractional-scaling defects; canvas remains the baseline.
 		GpuRenderer: false,
 		// iTerm2's slow paste defaults: 16 bytes every 20ms.
 		SlowPasteDelayMS: 20,

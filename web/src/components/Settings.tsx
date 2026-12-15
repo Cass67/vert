@@ -251,13 +251,14 @@ export function SettingsApp() {
               </label>
             </PrefRow>
             <p className="pref-note">
-              Tabs, splits, names, colors and working directories save
-              automatically. Empty shell means your login shell ($SHELL); shell
-              changes apply to new panes. Paste Slowly sends the clipboard this
-              many bytes at a time with this pause, for serial links that drop a
-              burst of input; it sends plain text, never bracketed-paste
-              escapes. Always paste slowly makes the ordinary paste chords slow
-              too.
+              Tabs, splits, names, colors, working directories and recent
+              scrollback save automatically (scrollback is capped per pane and
+              across the layout; the session file can contain terminal output).
+              Empty shell means your login shell ($SHELL); shell changes apply
+              to new panes. Paste Slowly sends the clipboard this many bytes at
+              a time with this pause, for serial links that drop a burst of
+              input; it sends plain text, never bracketed-paste escapes. Always
+              paste slowly makes the ordinary paste chords slow too.
             </p>
             <button
               className="pref-button"

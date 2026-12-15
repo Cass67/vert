@@ -7,7 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 GUI_BIN="${1:-bin/vert}"
-APP="bin/vert.app"
+APP="${APP:-bin/vert.app}"
+VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION#v}"
+BUILD_NUMBER="${BUILD_NUMBER:-1}"
 
 if [ ! -x "$GUI_BIN" ]; then
   echo "macapp: $GUI_BIN not built; run 'just build' first" >&2
@@ -32,10 +35,11 @@ cat >"$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>vert</string>
   <key>CFBundleExecutable</key><string>vert</string>
   <key>CFBundleIdentifier</key><string>dev.vert.terminal</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>0.1.0</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+  <key>CFBundleVersion</key><string>${BUILD_NUMBER}</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
@@ -44,7 +48,7 @@ cat >"$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 # Ad-hoc signing keeps macOS from refusing to launch a freshly assembled bundle.
-codesign --force --deep --sign - "$APP" 2>/dev/null ||
+codesign --force --sign - "$APP" 2>/dev/null ||
   echo "macapp: ad-hoc signing unavailable; right-click → Open on first launch" >&2
 
 echo "built: $APP"

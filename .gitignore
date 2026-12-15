@@ -2,6 +2,7 @@
 /web/dist/
 !/web/dist/.gitkeep
 /web/node_modules/
+/dist/
 .DS_Store
 # Secret-bearing files and directories: never commit these by default.
 .env

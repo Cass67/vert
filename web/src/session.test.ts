@@ -128,3 +128,50 @@ test("makeTab seeds the initial pane directory", () => {
   expect(defIDs.length).toBe(1);
   expect(def.dirs[defIDs[0]]).toBe("");
 });
+
+test("scrollback round trips with panes and legacy files default empty", () => {
+  const a = makeTab();
+  const b = makeTab();
+  const extra = newPaneID(a.id);
+  a.tree = splitPane(a.tree, paneIDs(a.tree)[0], "row", extra);
+  const ids = paneIDs(a.tree);
+
+  const saved = buildLayout(
+    [a, b],
+    b.id,
+    { [b.id]: paneIDs(b.tree)[0] },
+    {
+      [ids[0]]: "old output\n$ ",
+      [extra]: "",
+    },
+  );
+  expect(saved.tabs[0].scrollbacks).toEqual(["old output\n$ ", ""]);
+
+  const file = {
+    version: 1,
+    active_tab: saved.active_tab,
+    tabs: [
+      {
+        ...saved.tabs[0],
+        pane_ids: undefined,
+        cwds: ["/home/x", "/tmp/y"],
+        scrollbacks: saved.tabs[0].scrollbacks,
+      },
+      {
+        ...saved.tabs[1],
+        pane_ids: undefined,
+        cwds: [""],
+        scrollbacks: undefined,
+      },
+    ],
+  };
+  const restored = rebuildLayout(
+    file as unknown as Parameters<typeof rebuildLayout>[0],
+  );
+  expect(restored).not.toBeNull();
+  const restoredA = restored!.tabs[0];
+  const restoredIDs = paneIDs(restoredA.tree);
+  expect(restoredA.scrollback[restoredIDs[0]]).toBe("old output\n$ ");
+  expect(restoredA.scrollback[restoredIDs[1]]).toBeUndefined();
+  expect(restored!.tabs[1].scrollback).toEqual({});
+});

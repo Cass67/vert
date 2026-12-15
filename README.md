@@ -17,9 +17,11 @@ direction, drag-resize (double-click a divider to equalize), zoom, and
 drag-and-drop panes onto other panes, other tabs, or the sidebar (a pane
 keeps its live shell and scrollback when it moves) — a native settings
 window (⌘, / Ctrl+,) with Appearance / Terminal / Shortcuts categories, and
-session restore: tab order, names, colors, split layouts and each pane's
-working directory are saved automatically and reopened on launch (toggle in
-Settings → Terminal; scrollback itself is not restored).
+session restore: tab order, names, colors, split layouts, each pane's
+working directory and recent scrollback (plain text, without colors) are saved
+automatically and reopened on launch (toggle in Settings → Terminal; scrollback
+is capped per pane and across the layout, and the session file can therefore
+contain terminal output).
 
 More than one window is supported: ⌘⇧N / Ctrl+Shift+N opens another, and
 launching `vert` again asks the running instance for one (each window has its
@@ -45,10 +47,12 @@ on Linux, `lsof` on macOS) — no shell integration required. Session file:
 Performance: shell output coalesced to one IPC frame per ~8ms, base64 wire
 format (binary-safe, no JSON control-byte escaping), 32KB PTY reads, and an
 opt-in WebGL terminal renderer (Settings → Appearance) for heavy-output
-throughput — off by default because the WebGL glyph atlas mis-renders on
-some displays (fractional scaling); canvas is the correctness baseline.
+throughput. It stays off by default because it depends on a healthy hardware GL
+context (software GL is refused and falls back to canvas); the pinned
+xterm-addon-webgl build is patched at build time (`web/scripts/patch-xterm-webgl.mjs`)
+for known glyph-atlas, mipmap and fractional-scaling defects.
 
-Not yet: scrollback restore, quake mode, transparency.
+Not yet: quake mode, transparency.
 
 ## Build
 
@@ -69,10 +73,13 @@ A GTK3 build is available as a fallback: `go build -tags gtk3` with
 Then:
 
 ```bash
-just build        # frontend + Go binary → bin/vert
-just run          # build and run
-just test         # Go tests
-just test-web     # frontend tests
+just build         # frontend + Go binary → bin/vert
+just run           # build and run
+just test          # Go tests
+just test-web      # frontend tests
+just macapp        # assemble bin/vert.app (macOS)
+just install-linux # install into ~/.local (PREFIX=/usr/local overrides)
+just package       # release archive in dist/ for the current OS
 ```
 
 Without `just`:
@@ -120,15 +127,20 @@ Plain shell keys (Ctrl+C, Ctrl+D, Ctrl+W…) are never intercepted on Linux.
 `assets/icon.png` (transparent corners), `assets/icons/vert-*.png` (hicolor
 sizes), `assets/icon.icns` (macOS bundle), `internal/asset/icon-256.png`
 (embedded window icon for Linux/Windows). Regenerate after editing the
-master with sips/iconutil (see `build/macapp.sh` and the hicolor install in
-the README of your platform); on Linux the icons live in
+master with sips/iconutil (see `build/macapp.sh` and `build/install-linux.sh`);
+on Linux the icons live in
 `~/.local/share/icons/hicolor/<size>x<size>/apps/vert.png`.
 
-On Linux, install `build/vert.desktop` alongside the icons (usually
-`~/.local/share/applications/vert.desktop`). Its `StartupWMClass` must stay in
-sync with Wails' GTK application id (`org.wails.<app name>`) — otherwise GNOME
-treats each window as an unknown app and shows a second, iconless dock entry
-instead of a dot under the pinned launcher.
+On Linux, `just install-linux` installs the binary to `~/.local/bin/vert`,
+the hicolor icons to `~/.local/share/icons/hicolor/<size>x<size>/apps/vert.png`
+and the desktop entry to `~/.local/share/applications/vert.desktop` (rewriting
+`Exec` to the installed absolute path; set `PREFIX` for a system-wide prefix).
+Its `StartupWMClass` must stay in sync with Wails' GTK application id
+(`org.wails.<app name>`) — otherwise GNOME treats each window as an unknown app
+and shows a second, iconless dock entry instead of a dot under the pinned
+launcher. `just package` produces `dist/vert-<version>-linux-<arch>.tar.gz`
+with the binary, icons, desktop entry and the same installer; on macOS it zips
+the assembled `bin/vert.app`.
 
 ## Layout
 
